@@ -62,6 +62,9 @@
 #include "client/phi_url_rules_window.h"
 #include "client/phi_version.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 namespace {
@@ -266,6 +269,9 @@ void PhiCoordinator::OnFrameworkReady(phi_framework::PhiFramework* framework,
   accelerators_->Install();
   mouse_hook_ = ::SetWindowsHookExW(WH_MOUSE, &MouseHookProc, nullptr,
                                     ::GetCurrentThreadId());
+#if BUILDFLAG(WODE)
+  mouse_gesture_.Init(framework_);
+#endif
 
   // The agent Spaces, the shadow windows and the operating mask.
   agent_manager_.Init(framework_);
@@ -7724,6 +7730,9 @@ void PhiCoordinator::RetireBrowserWindow(BrowserId browser) {
       onboarding_->DetachBrowser();
     }
   }
+#if BUILDFLAG(WODE)
+  mouse_gesture_.ForgetBrowser(browser);
+#endif
   window_model_.Remove(browser);
   clear_tabs_.erase(browser.value);
   RetireClosingBrowser(browser);

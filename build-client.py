@@ -97,6 +97,18 @@ LIBS = (
 )
 
 
+# WODE-START
+WODE_DIR = os.path.join(CLIENT_DIR, "wode")
+
+
+def wode_enabled():
+    with open(os.path.join(WODE_DIR, "buildflags.h"), encoding="utf-8") as f:
+        return bool(re.search(
+            r"^\s*#define\s+BUILDFLAG_INTERNAL_WODE\(\)\s*\(1\)",
+            f.read(), re.M))
+# WODE-END
+
+
 def sync_tree(src, dst):
     """Mirrors src into dst: copies changed files (mtime preserved, so the
     box sync's manifest diff stays quiet), removes files src no longer has."""
@@ -344,7 +356,10 @@ def main():
                      [*base, *flags, "/Fo" + obj, source]))
 
     wanted = {*args.only}
-    client_sources = cc_files(CLIENT_DIR, CORE_CLIENT_DIR)
+# WODE-START
+    client_sources = cc_files(
+        CLIENT_DIR, *( [WODE_DIR] if wode_enabled() else [] ), CORE_CLIENT_DIR)
+# WODE-END
     compat_sources = cc_files(COMPAT_DIR, CORE_COMPAT_DIR)
     known = {stem_of(s) for s in client_sources + compat_sources}
     if wanted - known:

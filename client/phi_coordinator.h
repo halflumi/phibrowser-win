@@ -58,6 +58,12 @@
 #include "client/phi_window_model.h"
 #include "client/phi_window_registry.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+#if BUILDFLAG(WODE)
+#include "client/wode/mouse_gesture.h"
+#endif
+
 namespace phi_client {
 
 class PhiTabArchive;
@@ -1634,6 +1640,10 @@ class PhiCoordinator : public SidebarHost,
   // PhiCredentialService::Host:
   HWND CredentialPromptOwner() override;
   void NoteCredentialConsentChanged() override;
+
+#if BUILDFLAG(WODE)
+  wode::MouseGesture mouse_gesture_{*this};
+#endif
 
   // The framework delegate (docs/architecture-review.md §3.4): record or
   // forward, nothing else. Declared LAST so it is destroyed first — the
