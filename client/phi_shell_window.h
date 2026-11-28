@@ -1189,7 +1189,11 @@ class PhiShellWindow : public PhiHitSource,
   // A Kiosk page just opened as `browser`'s active tab by "Open in <Space>":
   // placed as an ordinary new tab is (at the top of the list with "Open new
   // tabs at top", the Mac's scheduleSpaceTabMove).
+#if !BUILDFLAG(WODE)
   void PlaceKioskArrival(BrowserId browser);
+#else
+  void PlaceKioskArrival(BrowserId browser, TabId anchor);
+#endif
   // A switcher's pick by Space id — a pip, a Spaces menu row, Ctrl+N,
   // Next/Previous Space — over everything this window presents (the
   // Mac's slot.presentedSpaces): a user Space shows (attached already, or
@@ -2390,7 +2394,13 @@ class PhiShellWindow : public PhiHitSource,
   BrowserId OmniboxPageBrowser() const override;
   bool OmniboxBrowserPlaceholding() const override;
   bool OmniboxNewTabFocusesField() const override;
+#if !BUILDFLAG(WODE)
   void OmniboxPlaceOrdinaryNewTab(BrowserId window, int index) override;
+#else
+  void OmniboxPlaceNewTabAfter(BrowserId window,
+                               TabId tab,
+                               TabId anchor) override;
+#endif
   void OmniboxFocusContent() override;
   void OmniboxFieldPressed() override;
   void OmniboxLeaveReader() override;

@@ -86,6 +86,7 @@
 
 // Wode includes.
 #include "client/wode/buildflags.h"
+#include "client/wode/tab_placement.h"
 
 namespace phi_client {
 
@@ -5177,6 +5178,27 @@ void PhiShellWindow::OnUserOpenedLinkTab(BrowserId browser,
                                          const std::string& opener_search_terms) {
   ShowBackgroundTabToast(browser, tab);
   RevealBackgroundTabRow(browser, tab);
+#if BUILDFLAG(WODE)
+  if (framework_ && !is_agent() && !HostsAgentSpace()) {
+    const std::string space = SpaceForBrowser(browser);
+    if (!space.empty() && !PhiIsAgentSpaceId(space)) {
+      if (const phi_framework::WindowSnapshotView* view =
+              framework_->Snapshot(browser)) {
+        std::set<int> visible_ids;
+        if (sidebar_ && browser == active_browser_id()) {
+          for (const TabRow& row : sidebar_->tabs()) {
+            for (const TabId id : row.PaneIds()) {
+              visible_ids.insert(id.value);
+            }
+          }
+        }
+        wode::PlaceNewTabAfterAnchor(
+            framework_, browser, phi_framework::ToOwnedSnapshot(*view), tab,
+            opener, visible_ids);
+      }
+    }
+  }
+#endif
   // Only a regular window's Space or an Incognito one groups: never an agent
   // Space (also while the user holds it, or hosts it for a watch), and never a
   // Kiosk, shadow or Peek browser, which no slot hosts as a Space.
@@ -5288,6 +5310,7 @@ void PhiShellWindow::OnUserOpenedLinkTab(BrowserId browser,
   create(ids);
 }
 
+#if !BUILDFLAG(WODE)
 void PhiShellWindow::OmniboxPlaceOrdinaryNewTab(BrowserId window, int index) {
   // The Mac's opensNewTabsAtTop: the destination window's sidebar layouts
   // only; Comfortable always appends, as Chromium already did.
@@ -5328,7 +5351,32 @@ void PhiShellWindow::OmniboxPlaceOrdinaryNewTab(BrowserId window, int index) {
     }
   }
 }
+#else
+void PhiShellWindow::OmniboxPlaceNewTabAfter(BrowserId window,
+                                             TabId tab,
+                                             TabId anchor) {
+  if (!framework_ || !window.valid() || !tab.valid() || !anchor.valid() ||
+      is_agent() || HostsAgentSpace()) {
+    return;
+  }
+  if (const phi_framework::WindowSnapshotView* view =
+          framework_->Snapshot(window)) {
+    std::set<int> visible_ids;
+    if (sidebar_ && window == active_browser_id()) {
+      for (const TabRow& row : sidebar_->tabs()) {
+        for (const TabId id : row.PaneIds()) {
+          visible_ids.insert(id.value);
+        }
+      }
+    }
+    wode::PlaceNewTabAfterAnchor(
+        framework_, window, phi_framework::ToOwnedSnapshot(*view), tab, anchor,
+        visible_ids);
+  }
+}
+#endif
 
+#if !BUILDFLAG(WODE)
 void PhiShellWindow::PlaceKioskArrival(BrowserId browser) {
   if (!framework_ || !browser.valid()) {
     return;
@@ -5346,6 +5394,23 @@ void PhiShellWindow::PlaceKioskArrival(BrowserId browser) {
     }
   }
 }
+#else
+void PhiShellWindow::PlaceKioskArrival(BrowserId browser, TabId anchor) {
+  if (!framework_ || !browser.valid() || !anchor.valid()) {
+    return;
+  }
+  const phi_framework::WindowSnapshotView* view = framework_->Snapshot(browser);
+  if (!view) {
+    return;
+  }
+  for (size_t i = 0; i < view->tab_count; ++i) {
+    if (view->tabs[i].active) {
+      OmniboxPlaceNewTabAfter(browser, view->tabs[i].id, anchor);
+      return;
+    }
+  }
+}
+#endif
 
 bool PhiShellWindow::ActiveTabDistillable() const {
   for (const TabRow& row : sidebar_->tabs()) {

@@ -17,6 +17,9 @@
 #include "client/phi_url_rule_normalize.h"
 #include "client/phi_shell_window.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 PhiUrlRouter::PhiUrlRouter(model::PhiSpacesModel& model,
@@ -317,12 +320,30 @@ void PhiUrlRouter::RouteUrlToSpace(const std::string& space_id,
     }
     controller->ShowSpace(space_id);
     const BrowserId target = controller->active_browser_id();
+#if BUILDFLAG(WODE)
+    TabId anchor;
+    if (moving_kiosk.valid()) {
+      if (const phi_framework::WindowSnapshotView* view =
+              framework_.Snapshot(target)) {
+        for (size_t i = 0; i < view->tab_count; ++i) {
+          if (view->tabs[i].active) {
+            anchor = view->tabs[i].id;
+            break;
+          }
+        }
+      }
+    }
+#endif
     framework_.OpenTabBypassingSpaceRouting(target.value, url.c_str());
     if (moving_kiosk.valid()) {
       // A Kiosk page moved into the Space takes the destination's new-tab
       // placement ("Open new tabs at top"), the Mac's scheduleSpaceTabMove
       // (f0a2b3d0). The open just made it the browser's active tab.
+#if !BUILDFLAG(WODE)
       controller->PlaceKioskArrival(target);
+#else
+      controller->PlaceKioskArrival(target, anchor);
+#endif
     }
     if (controller->shell_hwnd()) {
       ::SetForegroundWindow(controller->shell_hwnd());

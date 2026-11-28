@@ -26,6 +26,9 @@
 #include "client/phi_panel.h"
 #include "client/phi_shell_menus.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "imm32.lib")
 
@@ -157,6 +160,31 @@ ATOM EnsurePopupClass() {
   }();
   return atom;
 }
+
+#if BUILDFLAG(WODE)
+TabId ActiveTabIn(phi_framework::PhiFramework* framework, BrowserId window) {
+  if (const phi_framework::WindowSnapshotView* view =
+          framework->Snapshot(window)) {
+    for (size_t i = 0; i < view->tab_count; ++i) {
+      if (view->tabs[i].active) {
+        return view->tabs[i].id;
+      }
+    }
+  }
+  return TabId();
+}
+
+void OpenNewTabPlaced(phi_framework::PhiFramework* framework,
+                      PhiOmniboxShell* shell,
+                      BrowserId window,
+                      bool split) {
+  const TabId before = split ? TabId() : ActiveTabIn(framework, window);
+  const TabId created = framework->OpenTab(window, "");
+  if (created.valid() && before.valid()) {
+    shell->OmniboxPlaceNewTabAfter(window, created, before);
+  }
+}
+#endif
 
 }  // namespace
 
@@ -437,8 +465,12 @@ void PhiOmniboxSession::Commit(HWND edit) {
     // applies the full typed-text resolution to it (NewTab itself loads
     // URLs literally).
     new_tab_pending_ = false;
+#if !BUILDFLAG(WODE)
     shell_->OmniboxPlaceOrdinaryNewTab(window,
                                        framework->NewTab(window.value, ""));
+#else
+    OpenNewTabPlaced(framework, shell_, window, split_anchor_.valid());
+#endif
   } else {
     // The page the field describes: a presented Peek navigates in place and
     // stays up (PHI-1745); the opener behind the card is never the target.
@@ -478,8 +510,12 @@ void PhiOmniboxSession::StartNewTab() {
   const BrowserId browser = shell_->OmniboxBrowser();
   phi_framework::PhiFramework* framework = shell_->OmniboxFramework();
   if (framework && browser.valid()) {
+#if !BUILDFLAG(WODE)
     shell_->OmniboxPlaceOrdinaryNewTab(browser,
                                        framework->NewTab(browser.value, ""));
+#else
+    OpenNewTabPlaced(framework, shell_, browser, /*split=*/false);
+#endif
   }
 }
 
@@ -1156,12 +1192,23 @@ void PhiOmniboxSession::CommitRow(int index, bool ctrl) {
     // The match replaces the page the reader covers (as Commit).
     shell_->OmniboxLeaveReader();
   }
+#if BUILDFLAG(WODE)
+  const TabId before = open == PhiOmniboxOpen::kNewTab && !split_anchor_.valid()
+                           ? ActiveTabIn(framework, browser)
+                           : TabId();
+#endif
   using Disposition = phi_framework::PhiFramework::OmniboxDisposition;
   framework->OpenOmniboxMatch(
       browser.value, line,
       open == PhiOmniboxOpen::kSwitchToTab ? Disposition::kSwitchToTab
       : open == PhiOmniboxOpen::kNewTab    ? Disposition::kNewForegroundTab
                                            : Disposition::kCurrentTab);
+#if BUILDFLAG(WODE)
+  if (before.valid()) {
+    shell_->OmniboxPlaceNewTabAfter(browser, ActiveTabIn(framework, browser),
+                                    before);
+  }
+#endif
   ClosePopup(/*stop_query=*/false);
   FinishCommit();
 }
@@ -1581,8 +1628,12 @@ void PhiOmniboxSession::NavigateCommitted(
   BrowserId target = browser;
   if (new_tab_pending_ || shell_->OmniboxBrowserPlaceholding()) {
     new_tab_pending_ = false;  // As Commit: the tab is born on commit.
+#if !BUILDFLAG(WODE)
     shell_->OmniboxPlaceOrdinaryNewTab(browser,
                                        framework->NewTab(browser.value, ""));
+#else
+    OpenNewTabPlaced(framework, shell_, browser, split_anchor_.valid());
+#endif
   } else {
     target = CurrentTabTarget();
     if (!target.valid()) {

@@ -551,6 +551,9 @@ inline bool PhiOmniboxHidesUrl(const std::string& url) {
 #include "client/phi_shell_layout.h"
 #include "client/phi_theme.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 class PhiFloatingOmnibox;
@@ -612,7 +615,13 @@ class PhiOmniboxShell {
   // new tab) was just opened at strip index `index` of `window` (-1: none):
   // with "Open new tabs at top" in a sidebar layout it moves to the top of
   // the tab list (the Mac's placeOrdinaryNewTabAtStart).
+#if !BUILDFLAG(WODE)
   virtual void OmniboxPlaceOrdinaryNewTab(BrowserId window, int index) = 0;
+#else
+  virtual void OmniboxPlaceNewTabAfter(BrowserId window,
+                                       TabId tab,
+                                       TabId anchor) = 0;
+#endif
   // Keys belong to the page again.
   virtual void OmniboxFocusContent() = 0;
   // The pointer pressed the field (or the native page's): a chrome press
