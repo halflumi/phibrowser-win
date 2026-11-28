@@ -8,6 +8,9 @@
 
 #include "client/phi_sidebar_layout.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 // The shell window's chrome geometry as a VALUE (docs/architecture-review.md
 // §3.1 principle 6, lane 1 D4, lane 3 §3.2): a pure function of the client
 // rect, the DPI, the layout mode and a handful of counts, over plain ints.
@@ -114,8 +117,13 @@ inline constexpr int kClearTabsButtonInset = 4;
 inline constexpr int kClearTabsLineGap = 36;
 inline constexpr int kSectionLabelInset = 16;
 inline constexpr int kFavoritesSpacer = 4;
+#if !BUILDFLAG(WODE)
 inline constexpr int kTabRowHeight = 36;    // Row pitch adds kTabRowGap.
 inline constexpr int kTabRowGap = 2;
+#else
+inline constexpr int kTabRowHeight = 34;    // Row pitch adds kTabRowGap.
+inline constexpr int kTabRowGap = 0;
+#endif
 inline constexpr int kBottomBarHeight = 40;
 inline constexpr int kBottomSpacer = 0;
 // Kept for the readers that still name them: no margin round the pane and
@@ -125,7 +133,11 @@ inline constexpr int kContentTopGap = 0;
 inline constexpr int kFaviconSlot = 16;  // The 16pt slot in the row.
 // The separator row between the bookmark outline and the tab list.
 inline constexpr int kBookmarkSeparatorHeight = 16;
+#if !BUILDFLAG(WODE)
 inline constexpr int kNewTabRowHeight = 36;
+#else
+inline constexpr int kNewTabRowHeight = 34;
+#endif
 // The empty pinned band's drop zone while a tab drag is in flight.
 inline constexpr int kPinnedDropZoneHeight = 100;
 // The stored bands' cap (the pinned grid and the bookmark outline share one

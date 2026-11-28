@@ -92,6 +92,9 @@ int PhiIndexOfKey(const Rows& rows, const SidebarKey& key) {
 #include "client/phi_theme.h"
 #include "client/phi_window.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 class AgentHost;
@@ -112,8 +115,12 @@ class PhiWindowModel;
 // (docs/architecture-review.md §3.9).
 namespace sidebar_metrics {
 
+#if !BUILDFLAG(WODE)
 // 36pt row -> 32pt pill (the vertical inset).
 inline constexpr int kRowPad = 2;
+#else
+inline constexpr int kRowPad = 1;
+#endif
 inline constexpr int kCornerRadius = 6;  // The row radius (windows-native-ui.md §2.1).
 inline constexpr int kFaviconSize = 14;  // The 16pt slot holds a 14pt icon.
 inline constexpr int kBookmarkIndent = 10;  // SideBarOutlineView.indentation.
