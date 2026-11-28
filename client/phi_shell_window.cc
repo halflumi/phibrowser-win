@@ -84,6 +84,9 @@
 #include "client/phi_updater.h"
 #include "client/phi_prompt.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 namespace {
@@ -2402,6 +2405,16 @@ void PhiShellWindow::MenuCapturePage(bool area) {
 void PhiShellWindow::MenuStepTab(int direction) {
   sidebar_->StepTab(direction);
 }
+
+#if BUILDFLAG(WODE)
+void PhiShellWindow::MenuCloseTabsBelow() {
+  const TabId anchor = MenuActiveTab();
+  if (anchor.valid()) {
+    CloseTabsInDirection(active_browser_id(), {anchor.value},
+                         PhiTabCloseDirection::kAfter);
+  }
+}
+#endif
 
 void PhiShellWindow::MenuSplitWithNewTab() {
   if (!MenuCanSplitWithNewTab() || !framework_) {

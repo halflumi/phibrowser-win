@@ -17,6 +17,9 @@
 #include "client/phi_i18n.h"
 #include "client/phi_app_menu.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 namespace {
@@ -128,7 +131,11 @@ constexpr RebindableShortcut kRebindableShortcuts[] = {
      {'S', true, true, false}},
     {"toggleBookmarkBar", "View",
      "settings.shortcuts.command.toggleBookmarkBar", kCmdAlwaysShowBookmarkBar,
+#if !BUILDFLAG(WODE)
      {'B', true, true, false}},
+#else
+     {}},
+#endif
     // The history chords Chrome reserves: Alt+Home / Left / Right.
     {"home", "History", "settings.shortcuts.command.goHome", kCmdHome,
      {VK_HOME, false, false, true}},
@@ -162,6 +169,10 @@ constexpr RebindableShortcut kRebindableShortcuts[] = {
     {"previousSpace", "Spaces",
      "settings.shortcuts.command.selectPreviousSpace", kCmdPreviousSpace,
      {VK_LEFT, true, false, true}},
+#if BUILDFLAG(WODE)
+    {"closeTabsBelow", "Tab", "sidebar.tabContextMenu.closeTabsBelow",
+     kCmdCloseTabsBelow, {'B', true, true, false}},
+#endif
 };
 
 }  // namespace

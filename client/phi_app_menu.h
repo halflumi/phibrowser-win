@@ -16,6 +16,9 @@
 #include "client/phi_menu_paint.h"
 #include "client/phi_theme.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_framework {
 class PhiFramework;
 }  // namespace phi_framework
@@ -183,6 +186,9 @@ enum : UINT {
   // History ▸ View Archive (PHI-2287, the Mac's app.historyMenu.viewArchive):
   // Archived Tabs in the native History page.
   kCmdViewArchive,
+#if BUILDFLAG(WODE)
+  kCmdCloseTabsBelow,
+#endif
   // Layout ▸ Show sidebar — the same toggle as kCmdToggleSidebar, listed
   // under its own name so the remote surface can address the row.
   kCmdShowBookmarksBar = kCmdAlwaysShowBookmarkBar,
@@ -327,6 +333,9 @@ class PhiAppMenuShell {
   virtual void MenuTriggerExtension(const std::string& extension_id) = 0;
   // Whether the sidebar is currently shown (Layout ▸ Show sidebar's check).
   virtual bool MenuSidebarShown() const = 0;
+#if BUILDFLAG(WODE)
+  virtual void MenuCloseTabsBelow() = 0;
+#endif
 
  protected:
   // The shell owns the menu, never the reverse.

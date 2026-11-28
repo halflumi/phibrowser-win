@@ -44,6 +44,9 @@
 #include "client/phi_theme.h"
 #include "client/phi_window_model.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 // PhiLayoutMode and its wire names live in phi_shell_layout.h (the pure
@@ -2337,6 +2340,9 @@ class PhiShellWindow : public PhiHitSource,
   void MenuEditSpaceTheme() override;
   void MenuChangeSpaceIcon() override;
   void MenuTriggerExtension(const std::string& extension_id) override;
+#if BUILDFLAG(WODE)
+  void MenuCloseTabsBelow() override;
+#endif
   bool MenuSidebarShown() const override;
 
   // --- PhiBrowserHostShell: what the content host asks of its shell --------

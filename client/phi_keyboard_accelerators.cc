@@ -21,6 +21,9 @@ PhiKeyboardCommandQueue::~PhiKeyboardCommandQueue() = default;
 #include "client/phi_tab_switcher.h"
 #include "client/phi_shell_window.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 namespace {
@@ -170,6 +173,9 @@ bool PhiKeyboardAccelerators::IsReservedCommand(UINT command) {
     case kCmdNewIncognitoSpace:
     case kCmdReopenClosedTab:
     case kCmdCloseTab:
+#if BUILDFLAG(WODE)
+    case kCmdCloseTabsBelow:
+#endif
     case kCmdCloseWindow:
     case kCmdQuit:
     case kCmdShowAppMenu:

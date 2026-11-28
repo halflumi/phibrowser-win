@@ -38,6 +38,9 @@
 // private member: everything else comes through PhiAppMenuShell.
 #include "client/phi_shell_window.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 namespace {
@@ -967,6 +970,9 @@ bool PhiAppMenu::OnCommand(UINT id, bool from_accelerator) {
       case kCmdNewTabToRight:
       case kCmdSplitWithNewTab:
       case kCmdCloseTab:
+#if BUILDFLAG(WODE)
+      case kCmdCloseTabsBelow:
+#endif
       case kCmdClearAllTabs:
       case kCmdUndoClearTabs:
       case kCmdRedoClearTabs:
@@ -1144,6 +1150,11 @@ bool PhiAppMenu::OnCommand(UINT id, bool from_accelerator) {
         }
       }
       return true;
+#if BUILDFLAG(WODE)
+    case kCmdCloseTabsBelow:
+      c->MenuCloseTabsBelow();
+      return true;
+#endif
     case kCmdClearAllTabs:
       if (c->MenuCanClearAllTabs()) {
         c->MenuWindowHost()->ClearAllTabs(target);
