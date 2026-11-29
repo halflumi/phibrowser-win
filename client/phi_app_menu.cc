@@ -1126,6 +1126,11 @@ bool PhiAppMenu::OnCommand(UINT id, bool from_accelerator) {
       c->MenuFocusAddressField();
       return true;
     case kCmdCloseTab:
+#if BUILDFLAG(WODE)
+      if (c->MenuCloseSelectedTabs()) {
+        return true;
+      }
+#endif
       if (c->MenuCloseTabEndsIncognitoSpace()) {
         return true;
       }
@@ -1203,6 +1208,11 @@ bool PhiAppMenu::OnCommand(UINT id, bool from_accelerator) {
       return true;
     }
     case kCmdCopyUrl: {
+#if BUILDFLAG(WODE)
+      if (c->MenuCopySelectedTabUrls()) {
+        return true;
+      }
+#endif
       // The nav state's url is the page in front of the user — the presented
       // peek's, when one is up (PhiShellWindow::RebuildNavState).
       const std::wstring url = c->MenuNavState().url;

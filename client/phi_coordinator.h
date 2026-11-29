@@ -62,6 +62,7 @@
 #include "client/wode/buildflags.h"
 #if BUILDFLAG(WODE)
 #include "client/wode/mouse_gesture.h"
+#include "client/wode/tab_selection.h"
 #endif
 
 namespace phi_client {
@@ -372,6 +373,10 @@ class PhiCoordinator : public SidebarHost,
                               int64_t target_slot) override;
   void NoteTearOffDrop(POINT screen) override;
   bool TakeTearOffDrop(POINT* screen) override;
+#if BUILDFLAG(WODE)
+  bool RequestMoveSelectionToNewWindow(
+      const wode::TabSelectionSnapshot& selection) override;
+#endif
   bool AlwaysShowBookmarkBar() const override;
   void SetAlwaysShowBookmarkBar(bool enabled) override;
   bool BookmarkBarOnNewTab() const override;
@@ -1643,6 +1648,7 @@ class PhiCoordinator : public SidebarHost,
 
 #if BUILDFLAG(WODE)
   wode::MouseGesture mouse_gesture_{*this};
+  wode::PendingNewWindowMoves pending_new_window_moves_;
 #endif
 
   // The framework delegate (docs/architecture-review.md §3.4): record or

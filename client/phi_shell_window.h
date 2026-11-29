@@ -716,6 +716,10 @@ class WindowHost {
   // placement. Stale after a few seconds, in case no window ever came.
   virtual void NoteTearOffDrop(POINT screen) = 0;
   virtual bool TakeTearOffDrop(POINT* screen) = 0;
+#if BUILDFLAG(WODE)
+  virtual bool RequestMoveSelectionToNewWindow(
+      const wode::TabSelectionSnapshot& selection) = 0;
+#endif
 };
 
 // The five, as the shell receives them at construction. Non-owning; every
@@ -1424,6 +1428,10 @@ class PhiShellWindow : public PhiHitSource,
   bool TuckFloatingSidebar();
   // Esc during a sidebar drag (§4.8): cancels it; false when none.
   bool CancelSidebarDrag();
+#if BUILDFLAG(WODE)
+  bool ClearTabMultiSelection();
+  wode::TabSelectionSnapshot CaptureTabMultiSelection() const;
+#endif
   // The split view's hover chip (docs/windows-native-ui.md §4.6): while
   // the active tab is one pane of a split, a chip at the UNFOCUSED pane's
   // top-right shows its favicon, host and a ⋯ pane menu; it fades in when
@@ -2346,6 +2354,8 @@ class PhiShellWindow : public PhiHitSource,
   void MenuTriggerExtension(const std::string& extension_id) override;
 #if BUILDFLAG(WODE)
   void MenuCloseTabsBelow() override;
+  bool MenuCloseSelectedTabs() override;
+  bool MenuCopySelectedTabUrls() override;
 #endif
   bool MenuSidebarShown() const override;
 
@@ -2465,6 +2475,9 @@ class PhiShellWindow : public PhiHitSource,
   void SidebarShowSpaceRootMenu(const RECT& button) override;
   void SidebarShowPinnedOverflowMenu(const RECT& button) override;
   void SidebarPublishHits(std::vector<PhiHit> hits) override;
+#if BUILDFLAG(WODE)
+  void SidebarInvalidateFloatingPanel() override;
+#endif
   // The sidebar's slice of a per-turn Layout.
   PhiSidebarRects BandRects(const Layout& layout) const;
   // `client_rect` of the shell's chrome as it paints right now, opaque —

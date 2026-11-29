@@ -617,6 +617,9 @@ bool PhiSidebarView::OnStoredRowClick(POINT pt) {
         Apply(SidebarCloseSurface{pin.key});
         return true;
       }
+#if BUILDFLAG(WODE)
+      ClearMultiSelection();
+#endif
       ArmDrag(pin.key, pt);
       OpenOrFocusPinned(pin.guid, pin.url);
       return true;
@@ -654,6 +657,9 @@ bool PhiSidebarView::OnStoredRowClick(POINT pt) {
           drag_->NoteClickFolder(bookmark.guid);
         }
       } else if (!bookmark.url.empty()) {
+#if BUILDFLAG(WODE)
+        ClearMultiSelection();
+#endif
         // Sidebar bookmark rows bind like pins (bookmarkGuidBacking); the
         // Bookmarks menu keeps opening plain tabs.
         OpenOrFocusPinned(bookmark.guid, bookmark.url);
@@ -665,6 +671,9 @@ bool PhiSidebarView::OnStoredRowClick(POINT pt) {
 }
 
 bool PhiSidebarView::OnContentRowClick(POINT pt) {
+#if BUILDFLAG(WODE)
+  EndKeyboardFocus();
+#endif
   if (ActiveArrowAt(pt)) {
     // Show Active Tab: the same least-distance scroll a reveal takes, on
     // the next rebuild; the arrow goes once the row is in view.
@@ -737,14 +746,34 @@ bool PhiSidebarView::OnContentRowClick(POINT pt) {
           Apply(SidebarClose{row.key, -1});  // A merged row: both panes.
         }
       } else if (row.split_id.empty() && (::GetKeyState(VK_MENU) & 0x8000)) {
+#if BUILDFLAG(WODE)
+        ClearMultiSelection();
+#endif
         // Alt-click, the Mac's option-click: split this tab with the active
         // one (performSplitAction). Either pane may be bound to a pinned tab
         // or a bookmark — the split takes both into the normal list.
         Apply(SidebarFormSplit{SidebarKey::Tab(sidebar_tree_.active_tab),
                                row.key, "vertical"});
+#if BUILDFLAG(WODE)
+      } else if (!agent_holds_input_ &&
+                 (::GetKeyState(VK_SHIFT) & 0x8000) != 0) {
+        tab_selection_.SelectRange(shell_->SidebarActiveBrowser(), tabs_,
+                                   row.key);
+        RepaintTabBand();
+      } else if (!agent_holds_input_ &&
+                 (::GetKeyState(VK_CONTROL) & 0x8000) != 0) {
+        tab_selection_.Toggle(shell_->SidebarActiveBrowser(), tabs_, row.key);
+        RepaintTabBand();
+#endif
       } else if (const int pane = row.PaneAt(pt); pane > 0) {
+#if BUILDFLAG(WODE)
+        ClearMultiSelection();
+#endif
         Apply(SidebarActivate{row.key, pane});
       } else {
+#if BUILDFLAG(WODE)
+        ClearMultiSelection();
+#endif
         // The press only ARMS: a tab activates on the release of a plain
         // click (the session's commit), never because it was dragged — the
         // Mac's outline selects on click, not on mouse-down, so dragging a
@@ -811,6 +840,44 @@ SidebarKey PhiSidebarView::TabBodyAt(POINT pt, int* pane) const {
   }
   return {};
 }
+
+#if BUILDFLAG(WODE)
+bool PhiSidebarView::HasMultiSelection() const {
+  return tab_selection_.Active();
+}
+
+bool PhiSidebarView::IsRowSelected(const SidebarKey& key) const {
+  return tab_selection_.Contains(key);
+}
+
+bool PhiSidebarView::ClearMultiSelection() {
+  const bool had_active = tab_selection_.Clear();
+  if (had_active) {
+    RepaintTabBand();
+  }
+  return had_active;
+}
+
+wode::TabSelectionSnapshot PhiSidebarView::CaptureMultiSelection() const {
+  return tab_selection_.Snapshot(shell_->SidebarActiveSpace(), tabs_);
+}
+
+void PhiSidebarView::RepaintTabBand() {
+  const PhiSidebarRects layout = shell_->SidebarRects();
+  PublishHits(layout);
+  shell_->SidebarInvalidateFloatingPanel();
+  const HWND hwnd = shell_hwnd();
+  if (!hwnd) {
+    return;
+  }
+  const RECT band = layout.horizontal_tabs ? layout.title_bar : layout.sidebar;
+  if (band.right > band.left && band.bottom > band.top) {
+    ::InvalidateRect(hwnd, &band, FALSE);
+  } else {
+    ::InvalidateRect(hwnd, nullptr, FALSE);
+  }
+}
+#endif
 
 // --- The drag session -------------------------------------------------------
 //
@@ -1213,8 +1280,13 @@ void PhiSidebarView::PublishHits(const PhiSidebarRects& layout) {
   for (size_t i = 0; i < tabs_.size(); ++i) {
     const TabRow& row = tabs_[i];
     const size_t before = hits_.size();
+#if !BUILDFLAG(WODE)
     add(row.bounds, kTabKey + static_cast<int>(i), row.title,
         PhiHitRole::kTab, row.active);
+#else
+    add(row.bounds, kTabKey + static_cast<int>(i), row.title, PhiHitRole::kTab,
+        row.active || tab_selection_.Contains(row.key));
+#endif
     note_focus(row.key, before);
     if (LiftShown(i)) {
       // Alt over a split row: each pane's arrow in place of the close box,
@@ -1343,11 +1415,17 @@ void PhiSidebarView::Rebuild() {
   active_tab_url_.clear();
   active_tab_id_ = TabId();
   if (!framework_) {
+#if BUILDFLAG(WODE)
+    tab_selection_.Clear();
+#endif
     PublishHits(PhiSidebarRects{});
     return;
   }
   const BrowserId browser = shell_->SidebarActiveBrowser();
   if (!browser.valid()) {
+#if BUILDFLAG(WODE)
+    tab_selection_.Clear();
+#endif
     // Between the last browser going and teardown: no rows.
     PublishHits(PhiSidebarRects{});
     return;
@@ -2285,6 +2363,9 @@ void PhiSidebarView::Rebuild() {
                                 : order.front();
     }
   }
+#if BUILDFLAG(WODE)
+  tab_selection_.Reconcile(browser, tabs_);
+#endif
   // The rows the pointer, the keyboard and a screen reader all address.
   rows_horizontal_ = layout.horizontal_tabs;
   PublishHits(layout);
@@ -5386,6 +5467,14 @@ void PhiSidebarView::PaintBand(HDC dc,
           reclaimed ? palette.label_tertiary : palette.accent;
       PhiFillEllipseAA(dc, badge, ink);
     }
+#if BUILDFLAG(WODE)
+    if (!is_dragged && !painting_leaving_band_ &&
+        tab_selection_.Contains(row.key)) {
+      wode::PaintSelectedTabOutline(
+          dc, pill, layout.horizontal_tabs, row.active, Scaled(kCornerRadius),
+          std::max(1, Scaled(1)), Scaled(4), Scaled(3), row_palette);
+    }
+#endif
   }
 
   if (rows_clip_active) {

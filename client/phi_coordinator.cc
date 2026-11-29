@@ -5391,6 +5391,13 @@ bool PhiCoordinator::RequestDropTabOnWindow(int64_t source_slot,
   return ok;
 }
 
+#if BUILDFLAG(WODE)
+bool PhiCoordinator::RequestMoveSelectionToNewWindow(
+    const wode::TabSelectionSnapshot& selection) {
+  return pending_new_window_moves_.Detach(framework_, selection);
+}
+#endif
+
 bool PhiCoordinator::AlwaysShowBookmarkBar() const {
   return preferences_.AlwaysShowBookmarkBar();
 }
@@ -7535,9 +7542,17 @@ bool PhiCoordinator::DismissPeeksForShell(HWND shell) {
     if (controller->CancelSidebarDrag()) {
       return true;  // §4.8: Esc cancels a lifted row first.
     }
+#if BUILDFLAG(WODE)
+    const bool cleared_selection = controller->ClearTabMultiSelection();
+#endif
     if (controller->TuckFloatingSidebar()) {
       return true;
     }
+#if BUILDFLAG(WODE)
+    if (cleared_selection) {
+      return true;
+    }
+#endif
   }
   return surface_coordinator_.DismissPeeksForShell(shell, nullptr);
 }
@@ -7670,6 +7685,9 @@ void PhiCoordinator::NoteWindowSnapshot(
   // Stored first: everything below, and every controller rebuild this
   // posts, reads the model rather than the framework.
   window_model_.Update(snapshot);
+#if BUILDFLAG(WODE)
+  pending_new_window_moves_.OnWindowSnapshot(framework_, snapshot);
+#endif
   NoteClearedTabs(snapshot);
   if (PhiKioskWindow* kiosk = registry_.Kiosk(browser)) {
     kiosk->RefreshState();
@@ -7732,6 +7750,7 @@ void PhiCoordinator::RetireBrowserWindow(BrowserId browser) {
   }
 #if BUILDFLAG(WODE)
   mouse_gesture_.ForgetBrowser(browser);
+  pending_new_window_moves_.ForgetBrowser(browser);
 #endif
   window_model_.Remove(browser);
   clear_tabs_.erase(browser.value);

@@ -2415,6 +2415,16 @@ void PhiShellWindow::MenuCloseTabsBelow() {
                          PhiTabCloseDirection::kAfter);
   }
 }
+
+bool PhiShellWindow::MenuCloseSelectedTabs() {
+  return sidebar_ && sidebar_->HasMultiSelection() &&
+         wode::CloseSelectedTabs(*this, sidebar_->CaptureMultiSelection());
+}
+
+bool PhiShellWindow::MenuCopySelectedTabUrls() {
+  return sidebar_ && sidebar_->HasMultiSelection() &&
+         wode::CopySelectedTabUrls(*this, sidebar_->CaptureMultiSelection());
+}
 #endif
 
 void PhiShellWindow::MenuSplitWithNewTab() {
@@ -2856,6 +2866,11 @@ void PhiShellWindow::BrowserHostScheduleRefresh() {
 
 void PhiShellWindow::BrowserHostBeginSpaceSwap(
     const std::string& space_id, BrowserId entering) {
+#if BUILDFLAG(WODE)
+  if (sidebar_) {
+    sidebar_->ClearMultiSelection();
+  }
+#endif
   // A switch whose band landed but whose page has not flipped yet settles
   // first, as an in-flight one does (CancelSwap).
   spaces_->RunLandedReveal();
@@ -3536,6 +3551,15 @@ void PhiShellWindow::SidebarPublishHits(std::vector<PhiHit> hits) {
   PhiUiaHitsChanged(this);
 }
 
+#if BUILDFLAG(WODE)
+void PhiShellWindow::SidebarInvalidateFloatingPanel() {
+  if (floating_sidebar_ && ::IsWindowVisible(floating_sidebar_)) {
+    DropFloatingCache();
+    ::InvalidateRect(floating_sidebar_, nullptr, FALSE);
+  }
+}
+#endif
+
 HWND PhiShellWindow::hwnd() const {
   return shell_hwnd_;
 }
@@ -3776,6 +3800,17 @@ bool PhiShellWindow::SpacesSidebarCanHostForm(const RECT& form) const {
 bool PhiShellWindow::CancelSidebarDrag() {
   return sidebar_ && sidebar_->CancelDragEscape();
 }
+
+#if BUILDFLAG(WODE)
+bool PhiShellWindow::ClearTabMultiSelection() {
+  return sidebar_ && sidebar_->ClearMultiSelection();
+}
+
+wode::TabSelectionSnapshot PhiShellWindow::CaptureTabMultiSelection() const {
+  return sidebar_ ? sidebar_->CaptureMultiSelection()
+                  : wode::TabSelectionSnapshot{};
+}
+#endif
 
 bool PhiShellWindow::SpacesCreateFlyoutAnchor(RECT* screen) const {
   if (incognito_ || agent_ || !shell_hwnd_ || !spaces_) {
@@ -5727,6 +5762,11 @@ void PhiShellWindow::SetAgentOwned(bool agent_owned) {
     return;
   }
   agent_owned_ = agent_owned;
+#if BUILDFLAG(WODE)
+  if (AgentHoldsInput()) {
+    sidebar_->ClearMultiSelection();
+  }
+#endif
   sidebar_->set_agent_holds_input(AgentHoldsInput());
 }
 
@@ -5922,6 +5962,9 @@ PhiShellWindow::BandSignature PhiShellWindow::CurrentBandSignature()
         row.key.ToString() + "|" + base::WideToUTF8(row.title) + "|" +
             base::WideToUTF8(row.b_title) + "|" + (row.active ? "a" : "") +
             (row.b_active ? "b" : "") + (row.unloaded ? "u" : "") +
+#if BUILDFLAG(WODE)
+            (sidebar_->IsRowSelected(row.key) ? "s" : "") +
+#endif
             std::to_string(static_cast<int>(row.attached_surface)) + "|" +
             std::to_string(fold(row.favicon)) + "|" +
             std::to_string(fold(row.b_favicon)) + "|" + rect_key(row.pane_b) +
@@ -9309,6 +9352,18 @@ void PhiShellWindow::OnChromeContextMenu(int x, int y) {
   if (AgentHoldsInput()) {
     return;
   }
+#if BUILDFLAG(WODE)
+  if (sidebar_->HasMultiSelection()) {
+    for (const TabRow& row : sidebar_->tabs()) {
+      if (::PtInRect(&row.bounds, pt) && sidebar_->IsRowSelected(row.key)) {
+        wode::ShowMultiTabMenu(
+            *this, PopupAt(pt, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON));
+        return;
+      }
+    }
+    sidebar_->ClearMultiSelection();
+  }
+#endif
   for (const GroupHeader& gh : sidebar_->group_headers()) {
     if (::PtInRect(&gh.bounds, pt)) {
       ShowGroupHeaderMenu(pt, gh.id, gh.name, gh.color);

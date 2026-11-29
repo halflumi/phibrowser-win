@@ -335,6 +335,8 @@ class PhiAppMenuShell {
   virtual bool MenuSidebarShown() const = 0;
 #if BUILDFLAG(WODE)
   virtual void MenuCloseTabsBelow() = 0;
+  virtual bool MenuCloseSelectedTabs() = 0;
+  virtual bool MenuCopySelectedTabUrls() = 0;
 #endif
 
  protected:

@@ -94,6 +94,9 @@ int PhiIndexOfKey(const Rows& rows, const SidebarKey& key) {
 
 // Wode includes.
 #include "client/wode/buildflags.h"
+#if BUILDFLAG(WODE)
+#include "client/wode/tab_selection.h"
+#endif
 
 namespace phi_client {
 
@@ -729,6 +732,9 @@ class PhiSidebarShell {
   // The rows, as accessibility sees them (docs/architecture-review.md §3.6,
   // ranked finding 31): the shell publishes them on its window.
   virtual void SidebarPublishHits(std::vector<PhiHit> hits) = 0;
+#if BUILDFLAG(WODE)
+  virtual void SidebarInvalidateFloatingPanel() = 0;
+#endif
 
  protected:
   // Non-virtual and protected: the shell OWNS the sidebar, never the other
@@ -938,6 +944,12 @@ class PhiSidebarView {
   // indicator), and for a merged row the pane (0 or 1; -1 otherwise). Empty
   // key when there is none. Double-click closing reads this.
   SidebarKey TabBodyAt(POINT client_pt, int* pane) const;
+#if BUILDFLAG(WODE)
+  bool HasMultiSelection() const;
+  bool IsRowSelected(const SidebarKey& key) const;
+  bool ClearMultiSelection();
+  wode::TabSelectionSnapshot CaptureMultiSelection() const;
+#endif
 
   // --- Keyboard (F6) ------------------------------------------------------
   // The sidebar in the F6 cycle (address field -> sidebar -> page): a
@@ -1376,6 +1388,10 @@ class PhiSidebarView {
   std::string drag_space_;
   bool drag_horizontal_ = false;
   bool drag_band_hidden_ = false;
+#if BUILDFLAG(WODE)
+  void RepaintTabBand();
+  wode::TabSelection tab_selection_;
+#endif
 };
 
 }  // namespace phi_client
