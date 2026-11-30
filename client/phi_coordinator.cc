@@ -271,6 +271,7 @@ void PhiCoordinator::OnFrameworkReady(phi_framework::PhiFramework* framework,
                                     ::GetCurrentThreadId());
 #if BUILDFLAG(WODE)
   mouse_gesture_.Init(framework_);
+  paste_and_go_guard_.Init(framework_);
 #endif
 
   // The agent Spaces, the shadow windows and the operating mask.
@@ -7519,10 +7520,25 @@ bool PhiCoordinator::PageTakesKeys(HWND shell) const {
   if (!framework_ || wcsncmp(focus_class, L"Chrome_", 7) != 0) {
     return false;
   }
+#if !BUILDFLAG(WODE)
   const BrowserId peek = FocusedFindBrowser(shell);
   if (peek.valid()) {
     return framework_->IsPageFocused(peek.value);
   }
+#else
+  BrowserId surface_browser;
+  const HWND focus = ::GetFocus();
+  surface_coordinator_.registry().ForEach([&](PhiSurfacePanel& panel) {
+    if (!surface_browser.valid() && ::IsWindowVisible(panel.hwnd()) &&
+        ::GetAncestor(panel.hwnd(), GA_ROOT) == shell &&
+        panel.ContainsWindow(focus)) {
+      surface_browser = BrowserId{panel.window_id()};
+    }
+  });
+  if (surface_browser.valid()) {
+    return framework_->IsPageFocused(surface_browser.value);
+  }
+#endif
   for (PhiShellWindow* controller : registry_.Controllers()) {
     if (controller->shell_hwnd() == shell) {
       const BrowserId browser = controller->active_browser_id();
@@ -7556,6 +7572,12 @@ bool PhiCoordinator::DismissPeeksForShell(HWND shell) {
   }
   return surface_coordinator_.DismissPeeksForShell(shell, nullptr);
 }
+
+#if BUILDFLAG(WODE)
+void PhiCoordinator::PasteAndGoFromPage(BrowserId source_window) {
+  paste_and_go_guard_.TriggerFromPage(source_window);
+}
+#endif
 
 bool PhiCoordinator::ExtensionsButtonScreenRect(int64_t window_id,
                                                 RECT* rect) {
@@ -7750,6 +7772,7 @@ void PhiCoordinator::RetireBrowserWindow(BrowserId browser) {
   }
 #if BUILDFLAG(WODE)
   mouse_gesture_.ForgetBrowser(browser);
+  paste_and_go_guard_.ForgetBrowser(browser);
   pending_new_window_moves_.ForgetBrowser(browser);
 #endif
   window_model_.Remove(browser);

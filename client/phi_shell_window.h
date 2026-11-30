@@ -1431,6 +1431,8 @@ class PhiShellWindow : public PhiHitSource,
 #if BUILDFLAG(WODE)
   bool ClearTabMultiSelection();
   wode::TabSelectionSnapshot CaptureTabMultiSelection() const;
+  bool OmniboxHasFocusOrFloating() const;
+  void PasteAndGoText(const std::wstring& text);
 #endif
   // The split view's hover chip (docs/windows-native-ui.md §4.6): while
   // the active tab is one pane of a split, a chip at the UNFOCUSED pane's

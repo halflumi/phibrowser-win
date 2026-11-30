@@ -223,10 +223,18 @@ bool PhiKeyboardAccelerators::IsChromiumReservedChord(UINT vk,
   }
 }
 
+#if !BUILDFLAG(WODE)
 bool PhiKeyboardAccelerators::OnUnhandledPageKey(UINT vk,
                                                  bool ctrl,
                                                  bool shift,
                                                  bool alt) {
+#else
+bool PhiKeyboardAccelerators::OnUnhandledPageKey(BrowserId source_window,
+                                                 UINT vk,
+                                                 bool ctrl,
+                                                 bool shift,
+                                                 bool alt) {
+#endif
   const HWND shell = host_.FocusedShellHwnd();
   if (!shell) {
     return false;
@@ -238,6 +246,12 @@ bool PhiKeyboardAccelerators::OnUnhandledPageKey(UINT vk,
   if (command == kCmdToggleSidebar && !TakeSidebarTogglePress()) {
     return true;  // A repeat of the held chord: ours, and it does nothing.
   }
+#if BUILDFLAG(WODE)
+  if (!command && vk == 'V' && ctrl && shift && !alt) {
+    host_.PasteAndGoFromPage(source_window);
+    return true;
+  }
+#endif
   if (command) {
     PhiAppMenu::PostAccelerator(shell, command,
                                 host_.FocusedFindBrowser(shell));
@@ -393,6 +407,7 @@ LRESULT PhiKeyboardAccelerators::OnKey(WPARAM wparam, LPARAM lparam) {
   if (command && IsClearTabsHistoryCommand(command) && TextFieldFocused()) {
     return 0;  // The field's own Undo / Redo.
   }
+
   if (command) {
     if (HWND shell = host_.FocusedShellHwnd()) {
       if (!IsReservedCommand(command) && page_first(shell)) {

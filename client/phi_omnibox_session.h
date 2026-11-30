@@ -708,6 +708,11 @@ class PhiOmniboxSession {
   void Commit(HWND edit);
   // Pastes the clipboard into `edit` through PhiOmniboxSanitizePaste.
   void PasteInto(HWND edit);
+#if BUILDFLAG(WODE)
+  void CommitTypedText(const std::wstring& typed);
+  void PasteAndGo(HWND edit = nullptr);
+  void PasteAndGoText(const std::wstring& text);
+#endif
   // The field's right-click menu (windows-native-ui.md §3.5): the Fluent
   // flyout with the EDIT's own verbs and "Paste and go" at the top, which
   // pastes the clipboard's text over the field and commits it.

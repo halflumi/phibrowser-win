@@ -28,6 +28,9 @@
 
 // Wode includes.
 #include "client/wode/buildflags.h"
+#if BUILDFLAG(WODE)
+#include "client/wode/paste_and_go.h"
+#endif
 
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "imm32.lib")
@@ -84,6 +87,9 @@ void SelectWholeField(HWND edit) {
 
 // The clipboard's Unicode text, or empty.
 std::wstring ClipboardText(HWND owner) {
+#if BUILDFLAG(WODE)
+  return wode::ReadBoundedClipboardText(owner);
+#else
   std::wstring text;
   if (::OpenClipboard(owner)) {
     if (HANDLE data = ::GetClipboardData(CF_UNICODETEXT)) {
@@ -96,6 +102,7 @@ std::wstring ClipboardText(HWND owner) {
     ::CloseClipboard();
   }
   return text;
+#endif
 }
 
 RECT ToRect(const SidebarRect& r) {
@@ -174,15 +181,19 @@ TabId ActiveTabIn(phi_framework::PhiFramework* framework, BrowserId window) {
   return TabId();
 }
 
-void OpenNewTabPlaced(phi_framework::PhiFramework* framework,
+bool OpenNewTabPlaced(phi_framework::PhiFramework* framework,
                       PhiOmniboxShell* shell,
                       BrowserId window,
                       bool split) {
   const TabId before = split ? TabId() : ActiveTabIn(framework, window);
   const TabId created = framework->OpenTab(window, "");
-  if (created.valid() && before.valid()) {
+  if (!created.valid()) {
+    return false;
+  }
+  if (before.valid()) {
     shell->OmniboxPlaceNewTabAfter(window, created, before);
   }
+  return true;
 }
 #endif
 
@@ -417,6 +428,7 @@ void PhiOmniboxSession::ShowFieldMenu(HWND edit, POINT screen) {
   } else if (action.is("edit.selectAll")) {
     ::SendMessageW(edit, EM_SETSEL, 0, -1);
   } else if (action.is("edit.pasteAndGo")) {
+#if !BUILDFLAG(WODE)
     // Chrome's and Edge's row: the clipboard replaces the field and goes,
     // without a round trip through the keyboard — sanitized as Chrome's
     // paste is (line breaks folded, javascript: schemes stripped).
@@ -428,6 +440,9 @@ void PhiOmniboxSession::ShowFieldMenu(HWND edit, POINT screen) {
     ::SetWindowTextW(edit, text.c_str());
     ClosePopup(/*stop_query=*/false);
     Commit(edit);
+#else
+    PasteAndGo(edit);
+#endif
   }
 }
 
@@ -441,6 +456,66 @@ void PhiOmniboxSession::PasteInto(HWND edit) {
   }
 }
 
+#if BUILDFLAG(WODE)
+void PhiOmniboxSession::CommitTypedText(const std::wstring& typed) {
+  phi_framework::PhiFramework* framework = shell_->OmniboxFramework();
+  if (!framework || typed.empty()) {
+    return;
+  }
+  shell_->OmniboxNativePageCommitting();
+  const BrowserId window = shell_->OmniboxBrowser();
+  if (!window.valid()) {
+    return;
+  }
+  BrowserId browser = window;
+  if (new_tab_pending_ || shell_->OmniboxBrowserPlaceholding()) {
+    new_tab_pending_ = false;
+    if (!OpenNewTabPlaced(framework, shell_, window, split_anchor_.valid())) {
+      return;
+    }
+  } else {
+    browser = CurrentTabTarget();
+    if (!browser.valid()) {
+      return;
+    }
+  }
+  if (browser == window) {
+    shell_->OmniboxLeaveReader();
+  }
+  if (keyword_mode()) {
+    ExitKeyword(std::wstring(), /*requery=*/false);
+  }
+  framework->Navigate(browser.value, base::WideToUTF8(typed).c_str());
+  FinishCommit();
+}
+
+void PhiOmniboxSession::PasteAndGo(HWND edit) {
+  if (!edit) {
+    edit = FocusedField();
+  }
+  const std::wstring text = PhiOmniboxTrimTyped(PhiOmniboxSanitizePaste(
+      ClipboardText(edit ? edit : shell_->OmniboxShellWindow())));
+  if (text.empty()) {
+    return;
+  }
+  if (edit && ::IsWindow(edit)) {
+    programmatic_ = true;
+    ::SetWindowTextW(edit, text.c_str());
+    programmatic_ = false;
+  }
+  ClosePopup(/*stop_query=*/false);
+  CommitTypedText(text);
+}
+
+void PhiOmniboxSession::PasteAndGoText(const std::wstring& text) {
+  if (text.empty()) {
+    return;
+  }
+  ClosePopup(/*stop_query=*/false);
+  CommitTypedText(text);
+}
+#endif
+
 void PhiOmniboxSession::Commit(HWND edit) {
   phi_framework::PhiFramework* framework = shell_->OmniboxFramework();
   if (!edit || !::IsWindow(edit) || !framework) {
@@ -450,6 +525,7 @@ void PhiOmniboxSession::Commit(HWND edit) {
   if (typed.empty()) {
     return;
   }
+#if !BUILDFLAG(WODE)
   shell_->OmniboxNativePageCommitting();
   // The framework resolves what was typed the way the omnibox would — a bare
   // host becomes a URL, free text becomes a search.
@@ -465,12 +541,8 @@ void PhiOmniboxSession::Commit(HWND edit) {
     // applies the full typed-text resolution to it (NewTab itself loads
     // URLs literally).
     new_tab_pending_ = false;
-#if !BUILDFLAG(WODE)
     shell_->OmniboxPlaceOrdinaryNewTab(window,
                                        framework->NewTab(window.value, ""));
-#else
-    OpenNewTabPlaced(framework, shell_, window, split_anchor_.valid());
-#endif
   } else {
     // The page the field describes: a presented Peek navigates in place and
     // stays up (PHI-1745); the opener behind the card is never the target.
@@ -487,6 +559,9 @@ void PhiOmniboxSession::Commit(HWND edit) {
   }
   framework->Navigate(browser.value, base::WideToUTF8(typed).c_str());
   FinishCommit();  // Keys belong to the page again.
+#else
+  CommitTypedText(typed);
+#endif
 }
 
 bool PhiOmniboxSession::FocusFieldIfVisible() {
@@ -1632,7 +1707,11 @@ void PhiOmniboxSession::NavigateCommitted(
     shell_->OmniboxPlaceOrdinaryNewTab(browser,
                                        framework->NewTab(browser.value, ""));
 #else
-    OpenNewTabPlaced(framework, shell_, browser, split_anchor_.valid());
+    if (!OpenNewTabPlaced(framework, shell_, browser, split_anchor_.valid())) {
+      ExitKeyword(std::wstring(), /*requery=*/false);
+      Sync(/*force=*/true);
+      return;
+    }
 #endif
   } else {
     target = CurrentTabTarget();
@@ -2098,6 +2177,13 @@ LRESULT CALLBACK PhiOmniboxSession::FieldProc(HWND hwnd,
         self->PasteInto(hwnd);  // Shift+Insert: the EDIT's own paste.
         return 0;
       }
+#if BUILDFLAG(WODE)
+      if (wparam == 'V' && self && ::GetKeyState(VK_CONTROL) < 0 &&
+          ::GetKeyState(VK_SHIFT) < 0 && ::GetKeyState(VK_MENU) >= 0) {
+        self->PasteAndGo(hwnd);
+        return 0;
+      }
+#endif
       break;
     case WM_CHAR:
       // These keys are handled above; letting them reach the EDIT would
@@ -2107,6 +2193,12 @@ LRESULT CALLBACK PhiOmniboxSession::FieldProc(HWND hwnd,
           wparam == 0x0A || wparam == 0x14 || wparam == 0x17) {  // ^T ^W
         return 0;
       }
+#if BUILDFLAG(WODE)
+      if (wparam == 0x16 && ::GetKeyState(VK_SHIFT) < 0 &&
+          ::GetKeyState(VK_MENU) >= 0) {
+        return 0;  // Ctrl+Shift+V already ran PasteAndGo on WM_KEYDOWN.
+      }
+#endif
       if (self) {
         // Backspace (and the 0x7F of Ctrl+Backspace) removes text: the
         // query it starts asks for no inline completion, or what was just

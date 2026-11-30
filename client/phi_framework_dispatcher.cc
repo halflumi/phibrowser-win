@@ -14,6 +14,9 @@
 #include "client/phi_surface_coordinator.h"
 #include "client/phi_url_router.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 PhiFrameworkDispatcher::PhiFrameworkDispatcher(PhiCoordinator& coordinator)
@@ -183,7 +186,11 @@ void PhiFrameworkDispatcher::OnUnhandledPageKey(int64_t window_id,
                                                 bool shift,
                                                 bool alt,
                                                 bool* handled) {
+#if !BUILDFLAG(WODE)
   *handled = coordinator_.OnUnhandledPageKey(vk, ctrl, shift, alt);
+#else
+  *handled = coordinator_.OnUnhandledPageKey(window_id, vk, ctrl, shift, alt);
+#endif
 }
 
 // --- Phi sync (Chromium's side of it; PhiChromiumSync) --------------------

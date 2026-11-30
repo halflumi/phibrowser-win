@@ -69,6 +69,9 @@ class PhiKeyboardCommandQueue {
 
 #include "base/memory/raw_ptr_exclusion.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 class PhiPreferences;
@@ -102,6 +105,9 @@ class PhiKeyboardAccelerators {
     // over it. True when one was dismissed — then the key is swallowed so
     // the page under the card does not also see it.
     virtual bool DismissPeeksForShell(HWND shell) = 0;
+#if BUILDFLAG(WODE)
+    virtual void PasteAndGoFromPage(BrowserId source_window) = 0;
+#endif
   };
 
   PhiKeyboardAccelerators(const PhiPreferences& preferences, Host& host);
@@ -141,7 +147,15 @@ class PhiKeyboardAccelerators {
   // A key-down the focused page left unhandled (PhiFrameworkDelegate::
   // OnUnhandledPageKey): runs the shortcut the hook let through. True when
   // the chord was one of ours, so Chromium's own accelerator stays out.
+#if !BUILDFLAG(WODE)
   bool OnUnhandledPageKey(UINT vk, bool ctrl, bool shift, bool alt);
+#else
+  bool OnUnhandledPageKey(BrowserId source_window,
+                          UINT vk,
+                          bool ctrl,
+                          bool shift,
+                          bool alt);
+#endif
   // What a key-down does to the Alt-solo state: VK_MENU arms it (a key
   // REPEAT is still a solo hold and leaves it as it was); any other
   // key-down ends it. Pure.

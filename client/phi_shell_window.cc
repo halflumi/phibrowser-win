@@ -2425,6 +2425,17 @@ bool PhiShellWindow::MenuCopySelectedTabUrls() {
   return sidebar_ && sidebar_->HasMultiSelection() &&
          wode::CopySelectedTabUrls(*this, sidebar_->CaptureMultiSelection());
 }
+
+bool PhiShellWindow::OmniboxHasFocusOrFloating() const {
+  return omnibox_ &&
+         (omnibox_->FocusedField() != nullptr || omnibox_->floating_visible());
+}
+
+void PhiShellWindow::PasteAndGoText(const std::wstring& text) {
+  if (omnibox_ && !AgentHoldsInput()) {
+    omnibox_->PasteAndGoText(text);
+  }
+}
 #endif
 
 void PhiShellWindow::MenuSplitWithNewTab() {

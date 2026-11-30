@@ -62,6 +62,7 @@
 #include "client/wode/buildflags.h"
 #if BUILDFLAG(WODE)
 #include "client/wode/mouse_gesture.h"
+#include "client/wode/paste_and_go.h"
 #include "client/wode/tab_selection.h"
 #endif
 
@@ -171,10 +172,23 @@ class PhiCoordinator : public SidebarHost,
   void OnRefreshNewTab(int64_t window_id);
   void OnContentFullscreenChanged(int64_t window_id, bool fullscreen);
   // A key-down the focused page left unhandled; true when a shortcut took it.
+#if !BUILDFLAG(WODE)
   bool OnUnhandledPageKey(int vk, bool ctrl, bool shift, bool alt) {
     return accelerators_ && accelerators_->OnUnhandledPageKey(
                                 static_cast<UINT>(vk), ctrl, shift, alt);
   }
+#else
+  bool OnUnhandledPageKey(int64_t window_id,
+                          int vk,
+                          bool ctrl,
+                          bool shift,
+                          bool alt) {
+    return accelerators_ &&
+           accelerators_->OnUnhandledPageKey(BrowserId{window_id},
+                                             static_cast<UINT>(vk), ctrl,
+                                             shift, alt);
+  }
+#endif
   bool OnHostedWindowShow(BrowserId browser, bool activate);
   bool OnHostedWindowFullscreen(BrowserId browser,
                                 bool fullscreen,
@@ -1172,6 +1186,9 @@ class PhiCoordinator : public SidebarHost,
   BrowserId FocusedFindBrowser(HWND shell) const override;
   bool PageTakesKeys(HWND shell) const override;
   bool DismissPeeksForShell(HWND shell) override;
+#if BUILDFLAG(WODE)
+  void PasteAndGoFromPage(BrowserId source_window) override;
+#endif
 
   // The client's one copy of framework window state (docs/architecture-
   // review.md §3.3 "client side"): every controller reads it through a
@@ -1648,6 +1665,7 @@ class PhiCoordinator : public SidebarHost,
 
 #if BUILDFLAG(WODE)
   wode::MouseGesture mouse_gesture_{*this};
+  wode::PasteAndGoGuard paste_and_go_guard_{*this};
   wode::PendingNewWindowMoves pending_new_window_moves_;
 #endif
 

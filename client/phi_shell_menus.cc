@@ -16,6 +16,9 @@
 #include "client/phi_modal_scope.h"
 #endif
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 namespace phi_client {
 
 // --- The item helpers ------------------------------------------------------
@@ -955,7 +958,11 @@ constexpr RowDecor kRowDecor[] = {
     {"edit.cut", L"Ctrl+X", false, fluent::kCut},
     {"edit.copy", L"Ctrl+C", false, fluent::kCopy},
     {"edit.paste", L"Ctrl+V", false, fluent::kPaste},
+#if !BUILDFLAG(WODE)
     {"edit.pasteAndGo", nullptr, false, fluent::kGo},
+#else
+    {"edit.pasteAndGo", L"Ctrl+Shift+V", false, fluent::kGo},
+#endif
     {"edit.delete", nullptr, false, nullptr},
     {"edit.selectAll", L"Ctrl+A", false, nullptr},
     {"tab.bookmark", L"Ctrl+D", false, fluent::kFavoriteStar},
