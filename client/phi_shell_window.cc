@@ -86,6 +86,7 @@
 
 // Wode includes.
 #include "client/wode/buildflags.h"
+#include "client/wode/quick_commands.h"
 #include "client/wode/tab_placement.h"
 
 namespace phi_client {
@@ -1771,6 +1772,9 @@ PhiShellWindow::~PhiShellWindow() {
   PhiScreenshotEditor::CloseIfBoundTo(this);
   PhiTabSwitcher::CancelIfBoundTo(this);
   PhiSearchTabsPanel::CloseIfBoundTo(this);
+#if BUILDFLAG(WODE)
+  wode::QuickCommands::CloseIfBoundTo(this);
+#endif
   // Owned components and popups go BEFORE the shell: their teardown calls
   // back into a controller that is still whole, rather than running as a
   // side effect of the shell's DestroyWindow on one that is half gone.
@@ -2435,6 +2439,12 @@ void PhiShellWindow::PasteAndGoText(const std::wstring& text) {
   if (omnibox_ && !AgentHoldsInput()) {
     omnibox_->PasteAndGoText(text);
   }
+}
+
+void PhiShellWindow::PlaceNewTabAfter(BrowserId window,
+                                      TabId tab,
+                                      TabId anchor) {
+  OmniboxPlaceNewTabAfter(window, tab, anchor);
 }
 #endif
 
@@ -3894,6 +3904,9 @@ void PhiShellWindow::OnOmniboxFieldChanged(HWND field) {
 
 void PhiShellWindow::OnOmniboxResults(BrowserId browser_id,
                                            const std::string& json) {
+#if BUILDFLAG(WODE)
+  wode::QuickCommands::OnOmniboxResults(this, browser_id, json);
+#endif
   omnibox_->OnResults(browser_id, json);
 }
 
@@ -3902,6 +3915,9 @@ void PhiShellWindow::StartNewTab() {
 }
 
 void PhiShellWindow::RebuildNavState() {
+#if BUILDFLAG(WODE)
+  wode::QuickCommands::OnWindowChanged(this);
+#endif
   // The field describes the page in front of the user: the Peek presented
   // over the active tab, else the tab itself (PageCommandBrowser — the
   // Mac's pageCommandTarget seeding the omnibox, PHI-1745). Back/Forward
@@ -12681,6 +12697,13 @@ LRESULT CALLBACK PhiShellWindow::ShellWndProc(HWND hwnd,
         self->ShowAppMenu();
         return 0;
       }
+#if BUILDFLAG(WODE)
+      if (self && lparam == 0 && HIWORD(wparam) <= 1 &&
+          LOWORD(wparam) == kCmdQuickCommands) {
+        wode::QuickCommands::Toggle(self);
+        return 0;
+      }
+#endif
       if (self && lparam == 0 && HIWORD(wparam) <= 1 && self->app_menu_ &&
           self->app_menu_->OnCommand(LOWORD(wparam), HIWORD(wparam) == 1)) {
         return 0;

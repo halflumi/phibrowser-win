@@ -724,7 +724,11 @@ void PhiAppMenu::AppendBookmarkRows(HMENU menu, const std::string& parent_guid,
   }
 }
 
+#if !BUILDFLAG(WODE)
 void PhiAppMenu::RefreshBookmarks() {
+#else
+void PhiAppMenu::RefreshBookmarks(bool include_tree) {
+#endif
   rows_.ClearMenu(bookmarks_);
   bookmark_urls_.clear();
   services_->MenuRefreshNavState();
@@ -772,6 +776,11 @@ void PhiAppMenu::RefreshBookmarks() {
   rows_.AppendCommand(bookmarks_, kCmdExportBookmarks,
                       PhiStr("appMenu.exportBookmarks"), fluent::kExport,
                       store);
+#if BUILDFLAG(WODE)
+  if (!include_tree) {
+    return;
+  }
+#endif
   const int fixed = ::GetMenuItemCount(bookmarks_);
   AppendBookmarkRows(bookmarks_, std::string(), 0);
   if (::GetMenuItemCount(bookmarks_) > fixed) {
@@ -1639,11 +1648,19 @@ std::string PhiAppMenu::BuildBookmarksHtml() const {
   return html;
 }
 
+#if !BUILDFLAG(WODE)
 std::string PhiAppMenu::ListJson() {
+#else
+std::string PhiAppMenu::ListJson(bool include_bookmark_tree) {
+#endif
   RefreshRoot();
   RefreshSpaces();
   RefreshHistory();
+#if !BUILDFLAG(WODE)
   RefreshBookmarks();
+#else
+  RefreshBookmarks(include_bookmark_tree);
+#endif
   RefreshExtensions();
   RefreshLayout();
   RefreshTools();

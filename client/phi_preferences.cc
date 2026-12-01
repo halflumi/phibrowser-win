@@ -172,6 +172,8 @@ constexpr RebindableShortcut kRebindableShortcuts[] = {
 #if BUILDFLAG(WODE)
     {"closeTabsBelow", "Tab", "sidebar.tabContextMenu.closeTabsBelow",
      kCmdCloseTabsBelow, {'B', true, true, false}},
+    {"quickCommands", "App", "Quick Commands", kCmdQuickCommands,
+     {VK_F1, false, false, false}},
 #endif
 };
 

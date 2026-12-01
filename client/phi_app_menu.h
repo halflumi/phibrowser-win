@@ -188,6 +188,7 @@ enum : UINT {
   kCmdViewArchive,
 #if BUILDFLAG(WODE)
   kCmdCloseTabsBelow,
+  kCmdQuickCommands,
 #endif
   // Layout ▸ Show sidebar — the same toggle as kCmdToggleSidebar, listed
   // under its own name so the remote surface can address the row.
@@ -401,7 +402,11 @@ class PhiAppMenu {
   // The whole tree as JSON (refreshing dynamic menus first), for the
   // control socket: [{"title","enabled","checked","id"?,"items"?},…] —
   // the root's rows, submenus nested under "items".
+#if !BUILDFLAG(WODE)
   std::string ListJson();
+#else
+  std::string ListJson(bool include_bookmark_tree = true);
+#endif
   // Activates the item reached by `path` (row titles from the root, e.g.
   // ["More tools","Task manager"]; mnemonics and chords stripped). False
   // when no such item exists or it is disabled.
@@ -423,7 +428,11 @@ class PhiAppMenu {
   void ShowFolioRows(bool shown);
   void RefreshSpaces();
   void RefreshHistory();
+#if !BUILDFLAG(WODE)
   void RefreshBookmarks();
+#else
+  void RefreshBookmarks(bool include_tree = true);
+#endif
   void RefreshExtensions();
   void RefreshLayout();
   void RefreshTools();

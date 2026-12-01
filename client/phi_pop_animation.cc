@@ -14,6 +14,9 @@
 #include "client/phi_modal_scope.h"
 #include "client/phi_popup_chrome.h"
 
+// Wode includes.
+#include "client/wode/buildflags.h"
+
 #pragma comment(lib, "dwmapi.lib")
 
 namespace phi_client {
@@ -385,9 +388,13 @@ LRESULT CALLBACK MenuHook(int code, WPARAM wparam, LPARAM lparam) {
 }  // namespace
 
 bool PhiPopAnimationsEnabled() {
+#if !BUILDFLAG(WODE)
   // Always: these are part of how Phi looks, not an effect Windows'
   // "Animation effects" switch governs (decided 2026-11-11).
   return true;
+#else
+  return false;
+#endif
 }
 
 void PhiPopIn(HWND hwnd, const POINT* source) {
@@ -495,6 +502,9 @@ BOOL PhiTrackPopupMenu(HMENU menu,
   }
   // With our pop-in the system's fade or slide would run first and delay
   // the menu; without it the flags stay the caller's.
+#if BUILDFLAG(WODE)
+  flags |= TPM_NOANIMATION;
+#endif
   const BOOL result = ::TrackPopupMenu(
       menu, animate ? (flags | TPM_NOANIMATION) : flags, x, y, reserved, owner,
       rect);

@@ -175,6 +175,7 @@ bool PhiKeyboardAccelerators::IsReservedCommand(UINT command) {
     case kCmdCloseTab:
 #if BUILDFLAG(WODE)
     case kCmdCloseTabsBelow:
+    case kCmdQuickCommands:
 #endif
     case kCmdCloseWindow:
     case kCmdQuit:
@@ -428,6 +429,11 @@ LRESULT PhiKeyboardAccelerators::OnKey(WPARAM wparam, LPARAM lparam) {
       if (command == kCmdToggleSidebar && !TakeSidebarTogglePress()) {
         return 1;  // Holding the chord toggles once (Mac 996edcb1).
       }
+#if BUILDFLAG(WODE)
+      if (command == kCmdQuickCommands && repeat) {
+        return 1;
+      }
+#endif
       PhiAppMenu::PostAccelerator(shell, command,
                                   host_.FocusedFindBrowser(shell));
       return 1;  // Swallow: Chromium must not double-handle it.
