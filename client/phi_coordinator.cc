@@ -270,6 +270,7 @@ void PhiCoordinator::OnFrameworkReady(phi_framework::PhiFramework* framework,
   mouse_hook_ = ::SetWindowsHookExW(WH_MOUSE, &MouseHookProc, nullptr,
                                     ::GetCurrentThreadId());
 #if BUILDFLAG(WODE)
+  background_tab_opener_.Init(framework_);
   mouse_gesture_.Init(framework_);
   paste_and_go_guard_.Init(framework_);
 #endif
@@ -533,6 +534,9 @@ LRESULT CALLBACK PhiCoordinator::MsgWndProc(HWND hwnd,
 }
 
 void PhiCoordinator::FlushForShutdown() {
+#if BUILDFLAG(WODE)
+  background_tab_opener_.Shutdown();
+#endif
   // An onboarding still up is the funnel's app_terminated interruption
   // (the Mac's recordOOBEAppTermination); before the spool closes below.
   if (onboarding_) {
@@ -7577,6 +7581,31 @@ bool PhiCoordinator::DismissPeeksForShell(HWND shell) {
 void PhiCoordinator::PasteAndGoFromPage(BrowserId source_window) {
   paste_and_go_guard_.TriggerFromPage(source_window);
 }
+
+bool PhiCoordinator::OpenPastedLinks(
+    BrowserId browser, const std::vector<std::string>& urls) {
+  if (phase_ >= AppPhase::kClosing) {
+    return false;
+  }
+  PhiShellWindow* shell = registry_.ControllerForBrowser(browser);
+  if (!shell || shell->is_agent() || shell->HostsAgentSpace() ||
+      shell->AgentHoldsInput()) {
+    return false;
+  }
+  constexpr size_t kMaxLinks = 50;
+  if (urls.size() > kMaxLinks) {
+    PhiShowToast(shell->shell_hwnd(), shell->CurrentPalette(), L"Paste and go",
+                 L"Open at most 50 links at a time.");
+    return false;
+  }
+  const size_t opened = background_tab_opener_.OpenList(browser, urls);
+  if (opened != urls.size()) {
+    PhiShowToast(shell->shell_hwnd(), shell->CurrentPalette(), L"Paste and go",
+                 L"Opened " + std::to_wstring(opened) + L" of " +
+                     std::to_wstring(urls.size()) + L" links.");
+  }
+  return opened > 0;
+}
 #endif
 
 bool PhiCoordinator::ExtensionsButtonScreenRect(int64_t window_id,
@@ -7773,6 +7802,7 @@ void PhiCoordinator::RetireBrowserWindow(BrowserId browser) {
 #if BUILDFLAG(WODE)
   mouse_gesture_.ForgetBrowser(browser);
   paste_and_go_guard_.ForgetBrowser(browser);
+  background_tab_opener_.ForgetBrowser(browser);
   pending_new_window_moves_.ForgetBrowser(browser);
 #endif
   window_model_.Remove(browser);

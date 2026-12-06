@@ -14,22 +14,34 @@ namespace {
 
 constexpr wchar_t kMsgClassName[] = L"PhiWodeBackgroundTabOpener";
 constexpr UINT kMsgFlushCdp = WM_APP + 1;
+constexpr UINT_PTR kListWakeTimer = 1;
+constexpr uint64_t kListWakeIntervalMs = 5000;
 
 }  // namespace
 
 BackgroundTabOpener::BackgroundTabOpener() = default;
 
 BackgroundTabOpener::~BackgroundTabOpener() {
+  Shutdown();
+}
+
+void BackgroundTabOpener::Shutdown() {
+  if (msg_hwnd_) {
+    ::KillTimer(msg_hwnd_, kListWakeTimer);
+    ::DestroyWindow(msg_hwnd_);
+    msg_hwnd_ = nullptr;
+  }
+  list_queue_.clear();
+  pending_get_targets_.clear();
+  pending_attach_.clear();
   FlushClosedSessions();
   if (cdp_session_ && framework_) {
     const uint64_t session = cdp_session_;
     cdp_session_ = 0;
     framework_->CloseDevToolsSession(session);
   }
-  if (msg_hwnd_) {
-    ::DestroyWindow(msg_hwnd_);
-    msg_hwnd_ = nullptr;
-  }
+  FlushClosedSessions();
+  framework_ = nullptr;
 }
 
 void BackgroundTabOpener::Init(phi_framework::PhiFramework* framework) {
@@ -51,6 +63,11 @@ void BackgroundTabOpener::Init(phi_framework::PhiFramework* framework) {
 }
 
 void BackgroundTabOpener::ForgetBrowser(BrowserId browser) {
+  std::erase_if(list_queue_,
+                [&](const PendingWake& wake) { return wake.browser == browser; });
+  if (list_queue_.empty() && msg_hwnd_) {
+    ::KillTimer(msg_hwnd_, kListWakeTimer);
+  }
   std::erase_if(pending_get_targets_,
                 [&](const auto& kv) { return kv.second.browser == browser; });
   std::erase_if(pending_attach_,
@@ -107,6 +124,79 @@ TabId BackgroundTabOpener::Open(BrowserId browser,
   return new_id && *new_id > 0 ? TabId{*new_id} : TabId();
 }
 
+size_t BackgroundTabOpener::OpenList(
+    BrowserId browser, const std::vector<std::string>& urls) {
+  if (!framework_ || !msg_hwnd_ || !browser.valid() || urls.empty()) {
+    return 0;
+  }
+  const phi_framework::WindowSnapshotView* view = framework_->Snapshot(browser);
+  base::ListValue order;
+  if (view) {
+    for (size_t i = 0; i < view->tab_count; ++i) {
+      base::DictValue live;
+      live.Set("tabId", view->tabs[i].id.value);
+      order.Append(std::move(live));
+    }
+  }
+  std::vector<std::string> keys;
+  for (size_t i = 0; i < urls.size(); ++i) {
+    keys.push_back("list" + std::to_string(i));
+    base::DictValue entry;
+    entry.Set("key", keys.back());
+    entry.Set("url", urls[i]);
+    entry.Set("title", "");
+    order.Append(std::move(entry));
+  }
+  std::string order_json;
+  base::JSONWriter::Write(order, &order_json);
+  const char* reply_raw = framework_->RestoreTabs(
+      browser.value, order_json.c_str(), "[]", "[]");
+  std::optional<base::DictValue> reply = base::JSONReader::ReadDict(
+      reply_raw ? reply_raw : "", base::JSON_PARSE_RFC);
+  if (!reply) {
+    return 0;
+  }
+  size_t opened = 0;
+  for (const std::string& key : keys) {
+    if (const std::optional<int> id = reply->FindInt(key); id && *id > 0) {
+      list_queue_.push_back(PendingWake{browser, TabId{*id}});
+      ++opened;
+    }
+  }
+  ProcessListQueue();
+  return opened;
+}
+
+void BackgroundTabOpener::ProcessListQueue() {
+  ::KillTimer(msg_hwnd_, kListWakeTimer);
+  while (!list_queue_.empty()) {
+    const PendingWake wake = list_queue_.front();
+    bool unloaded = false;
+    if (const phi_framework::WindowSnapshotView* view =
+            framework_->Snapshot(wake.browser)) {
+      for (size_t i = 0; i < view->tab_count; ++i) {
+        if (view->tabs[i].id == wake.tab) {
+          unloaded = view->tabs[i].unloaded;
+          break;
+        }
+      }
+    }
+    if (!unloaded) {
+      list_queue_.pop_front();
+      continue;
+    }
+    const uint64_t now = ::GetTickCount64();
+    if (now < next_list_wake_) {
+      ::SetTimer(msg_hwnd_, kListWakeTimer,
+                 static_cast<UINT>(next_list_wake_ - now), nullptr);
+      return;
+    }
+    list_queue_.pop_front();
+    next_list_wake_ = now + kListWakeIntervalMs;
+    Wake(wake.browser, wake.tab);
+  }
+}
+
 void BackgroundTabOpener::Wake(BrowserId browser, TabId tab) {
   FlushClosedSessions();
   if (!cdp_session_ && framework_) {
@@ -149,6 +239,13 @@ LRESULT CALLBACK BackgroundTabOpener::MsgWndProc(HWND hwnd,
   if (msg == WM_NCDESTROY) {
     ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
     return ::DefWindowProcW(hwnd, msg, wparam, lparam);
+  }
+  if (msg == WM_TIMER && wparam == kListWakeTimer) {
+    if (auto* self = reinterpret_cast<BackgroundTabOpener*>(
+            ::GetWindowLongPtrW(hwnd, GWLP_USERDATA))) {
+      self->ProcessListQueue();
+    }
+    return 0;
   }
   if (msg == kMsgFlushCdp) {
     if (auto* self = reinterpret_cast<BackgroundTabOpener*>(

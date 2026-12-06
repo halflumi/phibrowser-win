@@ -7,6 +7,7 @@
 #include <deque>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/values.h"
@@ -19,7 +20,8 @@ class PhiCoordinator;
 
 namespace phi_client::wode {
 
-std::wstring ReadBoundedClipboardText(HWND owner);
+std::wstring ReadBoundedClipboardText(HWND owner, bool allow_truncation);
+std::vector<std::string> ParsePastedLinks(const std::wstring& text);
 
 // Workaround for missing synchronous editable-focus query on PhiFramework in
 // chrome.dll (e.g. RenderWidgetHostView::GetTextInputType !=

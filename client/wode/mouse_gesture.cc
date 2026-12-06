@@ -15,6 +15,7 @@
 #include "client/phi_surface_registry.h"
 #include "client/phi_window_model.h"
 #include "ui/base/win/phi_hosted_window.h"
+#include "client/wode/background_tab_opener.h"
 
 namespace phi_client::wode {
 
@@ -134,7 +135,6 @@ MouseGesture::~MouseGesture() {
 void MouseGesture::Init(phi_framework::PhiFramework* framework) {
   framework_ = framework;
   link_resolver_.Init(framework);
-  background_opener_.Init(framework);
   static const ATOM atom = [] {
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
@@ -157,7 +157,6 @@ void MouseGesture::Init(phi_framework::PhiFramework* framework) {
 }
 
 void MouseGesture::ForgetBrowser(BrowserId browser) {
-  background_opener_.ForgetBrowser(browser);
   if (session_.active && (session_.source_browser == browser ||
                           session_.dest_browser == browser)) {
     ResetSession(true);
@@ -686,11 +685,11 @@ void MouseGesture::ExecuteOpen(BrowserId dest_browser,
 
   if (background) {
     const TabId created =
-        background_opener_.Open(dest_browser, opener_tab, url);
+        coordinator_.background_tab_opener().Open(dest_browser, opener_tab, url);
     if (created.valid() && created != opener_tab) {
       shell->OnUserOpenedLinkTab(dest_browser, created, opener_tab,
                                  std::string());
-      background_opener_.Wake(dest_browser, created);
+      coordinator_.background_tab_opener().Wake(dest_browser, created);
     }
     return;
   }

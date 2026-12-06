@@ -621,6 +621,7 @@ class PhiOmniboxShell {
   virtual void OmniboxPlaceNewTabAfter(BrowserId window,
                                        TabId tab,
                                        TabId anchor) = 0;
+  virtual bool OmniboxOpenPastedLinks(const std::vector<std::string>& urls) = 0;
 #endif
   // Keys belong to the page again.
   virtual void OmniboxFocusContent() = 0;
@@ -711,7 +712,7 @@ class PhiOmniboxSession {
 #if BUILDFLAG(WODE)
   void CommitTypedText(const std::wstring& typed);
   void PasteAndGo(HWND edit = nullptr);
-  void PasteAndGoText(const std::wstring& text);
+  void PasteAndGoText(const std::wstring& text, HWND edit);
 #endif
   // The field's right-click menu (windows-native-ui.md §3.5): the Fluent
   // flyout with the EDIT's own verbs and "Paste and go" at the top, which

@@ -2437,8 +2437,14 @@ bool PhiShellWindow::OmniboxHasFocusOrFloating() const {
 
 void PhiShellWindow::PasteAndGoText(const std::wstring& text) {
   if (omnibox_ && !AgentHoldsInput()) {
-    omnibox_->PasteAndGoText(text);
+    omnibox_->PasteAndGoText(text, nullptr);
   }
+}
+
+bool PhiShellWindow::OmniboxOpenPastedLinks(
+    const std::vector<std::string>& urls) {
+  return services_.window &&
+         services_.window->OpenPastedLinks(active_browser_id(), urls);
 }
 
 void PhiShellWindow::PlaceNewTabAfter(BrowserId window,

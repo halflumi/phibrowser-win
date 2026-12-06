@@ -64,6 +64,7 @@
 #include "client/wode/mouse_gesture.h"
 #include "client/wode/paste_and_go.h"
 #include "client/wode/tab_selection.h"
+#include "client/wode/background_tab_opener.h"
 #endif
 
 namespace phi_client {
@@ -390,6 +391,11 @@ class PhiCoordinator : public SidebarHost,
 #if BUILDFLAG(WODE)
   bool RequestMoveSelectionToNewWindow(
       const wode::TabSelectionSnapshot& selection) override;
+  bool OpenPastedLinks(BrowserId browser,
+                       const std::vector<std::string>& urls) override;
+  wode::BackgroundTabOpener& background_tab_opener() {
+    return background_tab_opener_;
+  }
 #endif
   bool AlwaysShowBookmarkBar() const override;
   void SetAlwaysShowBookmarkBar(bool enabled) override;
@@ -1664,6 +1670,7 @@ class PhiCoordinator : public SidebarHost,
   void NoteCredentialConsentChanged() override;
 
 #if BUILDFLAG(WODE)
+  wode::BackgroundTabOpener background_tab_opener_;
   wode::MouseGesture mouse_gesture_{*this};
   wode::PasteAndGoGuard paste_and_go_guard_{*this};
   wode::PendingNewWindowMoves pending_new_window_moves_;

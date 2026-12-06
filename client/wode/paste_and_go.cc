@@ -1,15 +1,18 @@
 #include "client/wode/paste_and_go.h"
 
+#include <winhttp.h>
+
 #include <algorithm>
+#include <cwctype>
 #include <cwchar>
 #include <limits>
 #include <utility>
 
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/phinomenon/phi_framework/phi_window_snapshot.h"
 #include "client/phi_coordinator.h"
-#include "client/phi_omnibox_session.h"
 #include "client/phi_shell_window.h"
 #include "client/phi_surface_registry.h"
 #include "client/phi_window_model.h"
@@ -108,7 +111,7 @@ bool ReadRootFrameInfo(const base::DictValue& result,
 
 }  // namespace
 
-std::wstring ReadBoundedClipboardText(HWND owner) {
+std::wstring ReadBoundedClipboardText(HWND owner, bool allow_truncation) {
   std::wstring text;
   if (::OpenClipboard(owner)) {
     if (HANDLE data = ::GetClipboardData(CF_UNICODETEXT)) {
@@ -121,7 +124,9 @@ std::wstring ReadBoundedClipboardText(HWND owner) {
           const wchar_t* nul = std::wmemchr(chars, L'\0', max_chars);
           const size_t len = nul ? static_cast<size_t>(nul - chars)
                                  : std::min(max_chars, kMaxClipboardChars);
-          text.assign(chars, len);
+          if (nul || allow_truncation) {
+            text.assign(chars, len);
+          }
           ::GlobalUnlock(data);
         }
       }
@@ -129,6 +134,47 @@ std::wstring ReadBoundedClipboardText(HWND owner) {
     ::CloseClipboard();
   }
   return text;
+}
+
+std::vector<std::string> ParsePastedLinks(const std::wstring& text) {
+  std::vector<std::string> urls;
+  size_t start = 0;
+  while (start < text.size()) {
+    const size_t end = text.find_first_of(L"\r\n", start);
+    std::wstring line = text.substr(
+        start, end == std::wstring::npos ? end : end - start);
+    const size_t first = line.find_first_not_of(L" \t\v\f");
+    if (first == std::wstring::npos) {
+      line.clear();
+    } else {
+      const size_t last = line.find_last_not_of(L" \t\v\f");
+      line = line.substr(first, last - first + 1);
+    }
+    if (!line.empty()) {
+      if (std::any_of(line.begin(), line.end(), [](wchar_t c) {
+            return std::iswspace(c) || std::iswcntrl(c);
+          })) {
+        return {};
+      }
+      URL_COMPONENTS parts = {};
+      parts.dwStructSize = sizeof(parts);
+      parts.dwSchemeLength = static_cast<DWORD>(-1);
+      parts.dwHostNameLength = static_cast<DWORD>(-1);
+      if (!::WinHttpCrackUrl(line.c_str(), static_cast<DWORD>(line.size()),
+                             0, &parts) ||
+          (parts.nScheme != INTERNET_SCHEME_HTTP &&
+           parts.nScheme != INTERNET_SCHEME_HTTPS) ||
+          !parts.dwHostNameLength) {
+        return {};
+      }
+      urls.push_back(base::WideToUTF8(line));
+    }
+    if (end == std::wstring::npos) {
+      break;
+    }
+    start = end + 1;
+  }
+  return urls.size() >= 2 ? urls : std::vector<std::string>();
 }
 
 PasteAndGoGuard::PasteAndGoGuard(PhiCoordinator& coordinator)
@@ -219,15 +265,14 @@ void PasteAndGoGuard::TriggerFromPage(BrowserId source_window) {
       source_tab = active->id;
     }
   }
-  const std::wstring sanitized = PhiOmniboxTrimTyped(
-      PhiOmniboxSanitizePaste(ReadBoundedClipboardText(shell)));
-  if (sanitized.empty()) {
+  const std::wstring raw = ReadBoundedClipboardText(shell, false);
+  if (raw.empty()) {
     return;
   }
   if (source_is_reader) {
     // Reader View renders a distilled chrome-extension article with no user
     // text inputs and no normal "page" CDP target; commit synchronously.
-    controller->PasteAndGoText(sanitized);
+    controller->PasteAndGoText(raw);
     return;
   }
   if (!source_tab.valid()) {
@@ -261,7 +306,7 @@ void PasteAndGoGuard::TriggerFromPage(BrowserId source_window) {
   root_frame_id_.clear();
   root_loader_id_.clear();
   root_url_.clear();
-  clipboard_raw_ = sanitized;
+  clipboard_raw_ = raw;
   iframe_targets_.clear();
   current_context_id_ = 0;
   frame_depth_ = 0;

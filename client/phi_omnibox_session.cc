@@ -88,7 +88,7 @@ void SelectWholeField(HWND edit) {
 // The clipboard's Unicode text, or empty.
 std::wstring ClipboardText(HWND owner) {
 #if BUILDFLAG(WODE)
-  return wode::ReadBoundedClipboardText(owner);
+  return wode::ReadBoundedClipboardText(owner, true);
 #else
   std::wstring text;
   if (::OpenClipboard(owner)) {
@@ -493,8 +493,28 @@ void PhiOmniboxSession::PasteAndGo(HWND edit) {
   if (!edit) {
     edit = FocusedField();
   }
-  const std::wstring text = PhiOmniboxTrimTyped(PhiOmniboxSanitizePaste(
-      ClipboardText(edit ? edit : shell_->OmniboxShellWindow())));
+  PasteAndGoText(
+      wode::ReadBoundedClipboardText(
+          edit ? edit : shell_->OmniboxShellWindow(), false),
+      edit);
+}
+
+void PhiOmniboxSession::PasteAndGoText(const std::wstring& raw, HWND edit) {
+  const std::vector<std::string> urls = wode::ParsePastedLinks(raw);
+  if (!urls.empty()) {
+    if (shell_->OmniboxOpenPastedLinks(urls)) {
+      if (keyword_mode()) {
+        ExitKeyword(std::wstring(), false);
+      }
+      ClosePopup(true);
+      HideFloating(false);
+      shell_->OmniboxFocusContent();
+      Sync(true);
+    }
+    return;
+  }
+  const std::wstring text =
+      PhiOmniboxTrimTyped(PhiOmniboxSanitizePaste(raw));
   if (text.empty()) {
     return;
   }
@@ -502,14 +522,6 @@ void PhiOmniboxSession::PasteAndGo(HWND edit) {
     programmatic_ = true;
     ::SetWindowTextW(edit, text.c_str());
     programmatic_ = false;
-  }
-  ClosePopup(/*stop_query=*/false);
-  CommitTypedText(text);
-}
-
-void PhiOmniboxSession::PasteAndGoText(const std::wstring& text) {
-  if (text.empty()) {
-    return;
   }
   ClosePopup(/*stop_query=*/false);
   CommitTypedText(text);

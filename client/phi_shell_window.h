@@ -719,6 +719,8 @@ class WindowHost {
 #if BUILDFLAG(WODE)
   virtual bool RequestMoveSelectionToNewWindow(
       const wode::TabSelectionSnapshot& selection) = 0;
+  virtual bool OpenPastedLinks(BrowserId browser,
+                               const std::vector<std::string>& urls) = 0;
 #endif
 };
 
@@ -2413,6 +2415,7 @@ class PhiShellWindow : public PhiHitSource,
   void OmniboxPlaceNewTabAfter(BrowserId window,
                                TabId tab,
                                TabId anchor) override;
+  bool OmniboxOpenPastedLinks(const std::vector<std::string>& urls) override;
 #endif
   void OmniboxFocusContent() override;
   void OmniboxFieldPressed() override;

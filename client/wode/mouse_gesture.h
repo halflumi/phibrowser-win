@@ -9,7 +9,6 @@
 
 #include "base/memory/raw_ptr_exclusion.h"
 #include "client/phi_ids.h"
-#include "client/wode/background_tab_opener.h"
 #include "client/wode/link_target_resolver.h"
 
 namespace phi_framework {
@@ -95,7 +94,6 @@ class MouseGesture {
   PhiCoordinator& coordinator_;
   RAW_PTR_EXCLUSION phi_framework::PhiFramework* framework_ = nullptr;
   LinkTargetResolver link_resolver_;
-  BackgroundTabOpener background_opener_;
   HWND capture_hwnd_ = nullptr;
   HHOOK get_msg_hook_ = nullptr;
   Session session_;

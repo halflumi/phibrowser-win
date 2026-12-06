@@ -3,7 +3,9 @@
 
 #include <windows.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <string>
 #include <vector>
@@ -26,8 +28,10 @@ class BackgroundTabOpener : private phi_framework::PhiDevToolsClient {
   BackgroundTabOpener& operator=(const BackgroundTabOpener&) = delete;
 
   void Init(phi_framework::PhiFramework* framework);
+  void Shutdown();
   void ForgetBrowser(BrowserId browser);
   TabId Open(BrowserId browser, TabId opener_tab, const std::string& url);
+  size_t OpenList(BrowserId browser, const std::vector<std::string>& urls);
   void Wake(BrowserId browser, TabId tab);
 
  private:
@@ -46,6 +50,7 @@ class BackgroundTabOpener : private phi_framework::PhiDevToolsClient {
                          size_t length) override;
   void OnDevToolsSessionClosed(uint64_t session_id) override;
 
+  void ProcessListQueue();
   void RefreshScope();
   void FlushClosedSessions();
 
@@ -56,6 +61,8 @@ class BackgroundTabOpener : private phi_framework::PhiDevToolsClient {
   std::map<int, PendingWake> pending_get_targets_;
   std::map<int, PendingWake> pending_attach_;
   std::vector<uint64_t> stale_sessions_;
+  std::deque<PendingWake> list_queue_;
+  uint64_t next_list_wake_ = 0;
 };
 
 }  // namespace phi_client::wode
